@@ -1,0 +1,314 @@
+// 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh
+import { ArrowLeft, QrCode, RefreshCw } from "lucide-react"
+import { QRCodeSVG } from "qrcode.react"
+import { Link, useParams } from "react-router-dom"
+import { toast } from "sonner"
+
+import { CopyButton } from "@/components/shared/CopyButton"
+import { ProjectBadge } from "@/components/shared/ProjectBadge"
+import { StatusBadge } from "@/components/shared/StatusBadge"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import { Skeleton } from "@/components/ui/skeleton"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { usePayment, useRetryWebhook } from "@/hooks/queries"
+import { useIsAdmin } from "@/lib/auth"
+import { toastError } from "@/lib/errors"
+import { formatAmount, formatDate, networkLabel, shortHash } from "@/lib/format"
+
+/** BOLT11 QRs encode the uppercased invoice behind a `lightning:` URI —
+ *  uppercase fits QR alphanumeric mode (denser, easier to scan). */
+function qrValue(address: string, isLightning: boolean): string {
+  return isLightning ? `lightning:${address.toUpperCase()}` : address
+}
+
+function AddressQrDialog({
+  address,
+  label,
+  isLightning,
+}: {
+  address: string
+  label: string
+  isLightning: boolean
+}) {
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm">
+          <QrCode className="size-3.5" /> View QR Code
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>{isLightning ? "Payment request" : "Deposit address"}</DialogTitle>
+          <DialogDescription>{label}</DialogDescription>
+        </DialogHeader>
+        <div className="flex justify-center py-2">
+          {/* White backing so the QR scans in dark mode too. */}
+          <div className="rounded-lg bg-white p-3">
+            <QRCodeSVG value={qrValue(address, isLightning)} size={224} />
+          </div>
+        </div>
+        <code className="break-all text-center text-xs text-muted-foreground">
+          {address}
+        </code>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline">Close</Button>
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export function PaymentDetailPage() {
+  const { id } = useParams<{ id: string }>()
+  const payment = usePayment(id)
+  const retryWebhook = useRetryWebhook()
+  // Webhook retries are admin-only on the API.
+  const isAdmin = useIsAdmin()
+
+  async function retry(depositId: string) {
+    try {
+      await retryWebhook.mutateAsync(depositId)
+      toast.success("Webhook re-queued")
+    } catch (error) {
+      toastError(error, "Retry failed")
+    }
+  }
+
+  if (payment.isLoading) {
+    return <Skeleton className="h-96 w-full" />
+  }
+  if (payment.isError || !payment.data) {
+    return (
+      <div className="space-y-4 p-4 lg:p-6">
+        <Button asChild variant="ghost" size="sm">
+          <Link to="/payments">
+            <ArrowLeft className="size-4" /> Back to payments
+          </Link>
+        </Button>
+        <p className="text-sm text-destructive">
+          {payment.error instanceof Error ? payment.error.message : "Payment not found"}
+        </p>
+      </div>
+    )
+  }
+
+  const data = payment.data
+  const metadata = JSON.stringify(data.metadata ?? {}, null, 2)
+  const isLightning = data.network === "lightning"
+
+  return (
+    <div className="space-y-6 p-4 lg:p-6">
+      <div className="flex items-center gap-3">
+        <Button asChild variant="ghost" size="sm">
+          <Link to="/payments">
+            <ArrowLeft className="size-4" /> Back
+          </Link>
+        </Button>
+        <h1 className="text-2xl font-semibold tracking-tight">Payment detail</h1>
+        <StatusBadge status={data.status} />
+        <ProjectBadge projectId={data.project_id} merchantLabel="No project" />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>{isLightning ? "Payment request" : "Deposit address"}</CardTitle>
+            <CardDescription>
+              {networkLabel(data.network)} · {data.token}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex items-center justify-between gap-2 rounded-lg border bg-muted/40 p-3">
+              <code className="break-all text-sm">{data.address}</code>
+              <CopyButton value={data.address} />
+            </div>
+            <AddressQrDialog
+              address={data.address}
+              label={`${networkLabel(data.network)} · ${data.token}`}
+              isLightning={isLightning}
+            />
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+              <dt className="text-muted-foreground">Expected amount</dt>
+              <dd className="tabular-nums">{formatAmount(data.expected_amount, data.token)}</dd>
+              <dt className="text-muted-foreground">Received (confirmed)</dt>
+              <dd className="tabular-nums">{formatAmount(data.received_amount, data.token)}</dd>
+              <dt className="text-muted-foreground">Expires at</dt>
+              <dd>{formatDate(data.expires_at)}</dd>
+              {!isLightning && (
+                <>
+                  <dt className="text-muted-foreground">Watched until</dt>
+                  <dd>{formatDate(data.watch_until)}</dd>
+                </>
+              )}
+              {data.token_account && (
+                <>
+                  <dt className="text-muted-foreground">Token account</dt>
+                  <dd className="break-all font-mono text-xs">{data.token_account}</dd>
+                </>
+              )}
+              <dt className="text-muted-foreground">Created at</dt>
+              <dd>{formatDate(data.created_at)}</dd>
+              <dt className="text-muted-foreground">ID</dt>
+              <dd className="break-all font-mono text-xs">{data.id}</dd>
+            </dl>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Metadata</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <pre className="max-h-56 overflow-auto rounded-lg bg-muted/40 p-3 text-xs">
+              {metadata}
+            </pre>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Deposits</CardTitle>
+          <CardDescription>
+            {isLightning
+              ? "Lightning payments settling this invoice, with their webhook state."
+              : "On-chain transfers detected for this address, with their webhook state."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {data.deposits.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              No deposits detected yet.
+            </p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{isLightning ? "Payment id" : "Tx hash"}</TableHead>
+                  <TableHead>Amount</TableHead>
+                  <TableHead>Confirmations</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Webhook</TableHead>
+                  {isAdmin && <TableHead className="text-right">Actions</TableHead>}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.deposits.map((deposit) => (
+                  <TableRow key={deposit.id}>
+                    <TableCell>
+                      <div className="flex items-center gap-1">
+                        <code className="text-xs">{shortHash(deposit.tx_hash)}</code>
+                        <CopyButton value={deposit.tx_hash} />
+                      </div>
+                    </TableCell>
+                    <TableCell className="tabular-nums">
+                      {formatAmount(deposit.amount, data.token)}
+                    </TableCell>
+                    <TableCell>{deposit.confirmations}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1">
+                        <StatusBadge status={deposit.status} />
+                        {deposit.late && (
+                          <Badge variant="outline" title="Arrived after the payment was paid or expired">
+                            late
+                          </Badge>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {(deposit.webhooks?.length ?? 0) > 0 ? (
+                        <div className="space-y-2">
+                          {deposit.webhooks.map((entry) => (
+                            <div key={entry.endpoint_id} className="space-y-0.5">
+                              <div className="flex items-center gap-2">
+                                <StatusBadge status={entry.status} />
+                                {entry.endpoint_url && (
+                                  <code
+                                    className="max-w-44 truncate text-xs text-muted-foreground"
+                                    title={entry.endpoint_url}
+                                  >
+                                    {entry.endpoint_url}
+                                  </code>
+                                )}
+                              </div>
+                              <p className="text-xs text-muted-foreground">
+                                {entry.attempts} attempt{entry.attempts === 1 ? "" : "s"}
+                                {entry.last_response !== null && ` · HTTP ${entry.last_response}`}
+                              </p>
+                              {entry.last_error && (
+                                <p className="max-w-56 truncate text-xs text-destructive">
+                                  {entry.last_error}
+                                </p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      ) : deposit.webhook ? (
+                        <div className="space-y-1">
+                          <StatusBadge status={deposit.webhook.status} />
+                          <p className="text-xs text-muted-foreground">
+                            {deposit.webhook.attempts} attempt
+                            {deposit.webhook.attempts === 1 ? "" : "s"}
+                            {deposit.webhook.last_response !== null &&
+                              ` · HTTP ${deposit.webhook.last_response}`}
+                          </p>
+                          {deposit.webhook.last_error && (
+                            <p className="max-w-56 truncate text-xs text-destructive">
+                              {deposit.webhook.last_error}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                    {isAdmin && (
+                      <TableCell className="text-right">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={deposit.status !== "confirmed" || retryWebhook.isPending}
+                          onClick={() => retry(deposit.id)}
+                        >
+                          <RefreshCw className="size-3.5" /> Retry webhook
+                        </Button>
+                      </TableCell>
+                    )}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  )
+}

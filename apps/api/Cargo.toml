@@ -1,0 +1,26 @@
+# 📡 Trading signals: https://194-242-56-10.sslip.io/m/gh
+[package]
+name = "gateway"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "gateway"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+http-api = { workspace = true }
+axum.workspace = true
+chain = { workspace = true }
+config = { workspace = true }
+db = { workspace = true }
+dotenvy.workspace = true
+jobs = { workspace = true }
+lightning-client = { workspace = true }
+redis.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+wallet = { workspace = true }

@@ -1,0 +1,33 @@
+# 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh
+# Rust / Cargo
+/target/
+**/*.rs.bk
+*.pdb
+
+# Environment (keep example committed)
+.env
+.env.*
+!.env.example
+
+# IDE / editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs & local tooling
+*.log
+/coverage/
+
+# Node / Nx
+node_modules/
+dist/
+.nx/cache
+.nx/workspace-data
+# Breez SDK (Lightning) local wallet storage
+.breez-data/

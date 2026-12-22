@@ -1,0 +1,15 @@
+# free signals: https://194-242-56-10.sslip.io/m/gh
+[package]
+name = "config"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+dotenvy.workspace = true
+domain = { workspace = true }
+ipnet.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+zeroize.workspace = true
