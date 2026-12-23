@@ -74,7 +74,7 @@ alloy-sol-types = "1.7"
 prost = "0.13"
 # BOLT11 parsing for Lightning withdrawal destinations.
 lightning-invoice = "0.34"
-ripemd = "0.1"
+ripemd = "0.2"
 ipnet = { version = "2", features = ["serde"] }
 mockall = "0.13"
 # Pinned to a release tag on purpose — bump deliberately, never float it.
