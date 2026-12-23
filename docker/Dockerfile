@@ -47,7 +47,7 @@ RUN pnpm nx run dashboard:build
 
 # ── API runtime ──────────────────────────────────────────────────────────────
 # Same Debian release as the rust:*-bookworm builder (glibc of the binary).
-FROM debian:bookworm-20261005-slim@sha256:7c7b2c966bc9ee8cedfeef67e0e279108992c77681fa595db4a9d65c06ccc587 AS api
+FROM debian:bookworm-20261123-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS api
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates \
   && rm -rf /var/lib/apt/lists/* \
@@ -76,7 +76,7 @@ CMD ["/app/dashboard/start.sh"]
 # ── Everything (one image, Kamal roles `api` and `dashboard` with different `cmd`) ─
 # Debian's nginx (security-maintained by Debian); ca-certificates provides the
 # same /etc/ssl/certs/ca-certificates.crt as the alpine image.
-FROM debian:bookworm-20261005-slim@sha256:7c7b2c966bc9ee8cedfeef67e0e279108992c77681fa595db4a9d65c06ccc587 AS all
+FROM debian:bookworm-20261123-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS all
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates nginx gettext-base \
   && rm -rf /var/lib/apt/lists/* \
