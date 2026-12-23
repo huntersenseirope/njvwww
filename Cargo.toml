@@ -67,7 +67,7 @@ bech32 = "0.11"
 # Transaction building, sighashes and address parsing (already in the lock via the Breez SDK).
 bitcoin = "0.32"
 # EIP-1559 encoding/hashing and ABI types (already in the lock via the Breez SDK).
-alloy-consensus = "1.8"
+alloy-consensus = "2.8"
 alloy-primitives = "1.7"
 alloy-sol-types = "1.7"
 # Tron transaction protobufs, decoded and verified before signing.
