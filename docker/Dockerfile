@@ -16,7 +16,7 @@ ARG PNPM_VERSION=11.25.0
 # ── API: Rust release build ──────────────────────────────────────────────────
 # protoc + libprotobuf-dev: the Breez SDK (Lightning) compiles its gRPC protos
 # at build time and imports the google/protobuf/*.proto well-known types.
-FROM rust:1.99.0-bookworm@sha256:114c7a4425406451c2866b6aafe69fe29b1b298832db1277d411ac73c82d04d6 AS api-build
+FROM rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94 AS api-build
 RUN apt-get update \
   && apt-get install -y --no-install-recommends protobuf-compiler libprotobuf-dev \
   && rm -rf /var/lib/apt/lists/*
@@ -28,7 +28,7 @@ COPY packages/rust ./packages/rust
 RUN cargo build --release --locked -p gateway
 
 # ── Dashboard: pnpm + Nx build ───────────────────────────────────────────────
-FROM node:24.21.0-alpine3.24@sha256:ebfe2f90462722a7a4de65e91990e97fe0d401c70e0e762c5b53302f905ec1c1 AS dashboard-build
+FROM node:24.24.0-alpine3.24@sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0 AS dashboard-build
 ARG PNPM_VERSION
 ENV NX_DAEMON=false CI=true
 RUN npm install -g pnpm@${PNPM_VERSION} && pnpm config set store-dir /pnpm/store
@@ -65,7 +65,7 @@ CMD ["/app/gateway"]
 # ── Dashboard runtime (nginx) ────────────────────────────────────────────────
 # nginx stable line; its CA bundle (/etc/ssl/certs/ca-certificates.crt, from
 # ca-certificates-bundle) verifies the API's certificate when API_URL is https.
-FROM nginx:1.30.5-alpine@sha256:0985e772fb9f729e6fa0980da05fca5d9c468e870eed43071545afa9d2e27d94 AS dashboard
+FROM nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce AS dashboard
 COPY docker/dashboard/nginx.conf docker/dashboard/nginx.conf.template docker/dashboard/security-headers.conf docker/dashboard/start.sh /app/dashboard/
 COPY --from=dashboard-build /workspace/apps/dashboard/dist /app/dashboard/html
 ENV PORT=8080 API_URL=http://api:3000
